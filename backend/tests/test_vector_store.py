@@ -2,7 +2,7 @@
 Tests for app.rag.vector_store.
 
 These use a REAL in-memory Chroma collection — not mocked — with small
-hand-made embedding vectors instead of real Gemini embeddings, so the
+hand-made embedding vectors instead of real AMD embeddings, so the
 tests need no API key and no network, while still proving Chroma storage
 and similarity search genuinely work.
 """
@@ -38,7 +38,7 @@ def test_query_collection_returns_closest_match_first():
         make_chunk("far::0", "far.md", "a completely unrelated chunk"),
     ]
     # Simple 2D vectors placed so "near" is obviously closer to the query
-    # than "far" — real Gemini embeddings would be 768-dimensional, but
+    # than "far" — real AMD embeddings would be 768-dimensional, but
     # the similarity math works the same regardless of dimensionality.
     embeddings = [[1.0, 0.0], [-1.0, 0.0]]
     add_chunks(collection, chunks, embeddings)

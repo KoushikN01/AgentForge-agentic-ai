@@ -4,7 +4,7 @@ Repository/file inspection tool.
 Lets an agent (in a later phase) look at a project's source code without
 any LLM involvement — listing files, reading one file, and doing a plain
 text search across files. All three are ordinary deterministic Python: no
-reason to spend a Gemini call on "read this file".
+reason to spend an AMD call on "read this file".
 
 Every function takes a `root` directory and only ever looks inside it
 (enforced by app.tools.security.resolve_within_root) — this is the

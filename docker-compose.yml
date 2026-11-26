@@ -16,9 +16,10 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
-      - GEMINI_EMBEDDING_MODEL=${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-https://api.tokenlab.amd.com/v1}
+      - AMD_MODEL=${AMD_MODEL:-DeepSeek-V4-Flash}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-all-MiniLM-L6-v2}
       - DATABASE_URL=sqlite:////data/agentforge.db
       - RAG_MODE=${RAG_MODE:-vector}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}

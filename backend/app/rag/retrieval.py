@@ -9,14 +9,14 @@ spec. app/rag/agentic_retrieval.py builds on top of this with the
 not" pattern.
 """
 
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.rag import vector_store
 from app.rag.models import RetrievedChunk
 
 
 def semantic_search(
-    collection, gemini_client: GeminiClient, query: str, k: int = 3
+    collection, amd_client: AMDClient, query: str, k: int = 3
 ) -> list[RetrievedChunk]:
     """Embed `query` and return the k most similar chunks in `collection`."""
-    query_embedding = gemini_client.embed_texts([query], task_type="RETRIEVAL_QUERY")[0]
+    query_embedding = amd_client.embed_texts([query], task_type="RETRIEVAL_QUERY")[0]
     return vector_store.query_collection(collection, query_embedding, n_results=k)

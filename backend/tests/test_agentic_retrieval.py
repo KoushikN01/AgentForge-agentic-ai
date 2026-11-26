@@ -1,10 +1,10 @@
 """
 Tests for app.rag.agentic_retrieval.
 
-GeminiClient is fully replaced with a MagicMock configured to return
+AMDClient is fully replaced with a MagicMock configured to return
 specific RetrievalPlan / SufficiencyCheck objects — this tests the LOOP
 LOGIC (stop when sufficient, retry with feedback when not, never exceed
-MAX_ROUNDS) without needing a real Gemini call. The vector store is real.
+MAX_ROUNDS) without needing a real AMD call. The vector store is real.
 """
 
 from unittest.mock import MagicMock

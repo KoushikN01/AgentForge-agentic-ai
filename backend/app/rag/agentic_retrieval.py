@@ -14,16 +14,16 @@ forever.
 
     Incident
       ↓
-    decide_what_to_search (Gemini, structured output) -> RetrievalPlan
+    decide_what_to_search (AMD, structured output) -> RetrievalPlan
       ↓
     run each query through retrieval.semantic_search
       ↓
-    check_sufficiency (Gemini, structured output) -> SufficiencyCheck
+    check_sufficiency (AMD, structured output) -> SufficiencyCheck
       ↓
     sufficient? -> done : another round (up to MAX_ROUNDS)
 """
 
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.rag.models import (
     AgenticRetrievalResult,
     RetrievalPlan,
@@ -37,9 +37,9 @@ MAX_ROUNDS = 2
 
 
 def decide_what_to_search(
-    gemini_client: GeminiClient, incident_description: str, previous_feedback: str | None = None
+    amd_client: AMDClient, incident_description: str, previous_feedback: str | None = None
 ) -> RetrievalPlan:
-    """Ask Gemini what to search the knowledge base for, given the incident."""
+    """Ask AMD what to search the knowledge base for, given the incident."""
     prompt = (
         "An incident was reported. Decide what to search a software "
         "engineering knowledge base for in order to investigate it. "
@@ -49,7 +49,7 @@ def decide_what_to_search(
     if previous_feedback:
         prompt += f"\n\nA previous search round was insufficient because: {previous_feedback}"
 
-    return gemini_client.generate_structured(
+    return amd_client.generate_structured(
         prompt,
         response_model=RetrievalPlan,
         system_instruction=(
@@ -61,9 +61,9 @@ def decide_what_to_search(
 
 
 def check_sufficiency(
-    gemini_client: GeminiClient, incident_description: str, retrieved: list[RetrievedChunk]
+    amd_client: AMDClient, incident_description: str, retrieved: list[RetrievedChunk]
 ) -> SufficiencyCheck:
-    """Ask Gemini whether the retrieved chunks are enough to explain the incident."""
+    """Ask AMD whether the retrieved chunks are enough to explain the incident."""
     context = "\n\n---\n\n".join(
         f"[{r.chunk.source_path}]\n{r.chunk.text}" for r in retrieved
     )
@@ -73,7 +73,7 @@ def check_sufficiency(
         "Do these excerpts contain enough information to explain the likely "
         "cause of this incident? If not, say what's missing."
     )
-    return gemini_client.generate_structured(
+    return amd_client.generate_structured(
         prompt,
         response_model=SufficiencyCheck,
         system_instruction=(
@@ -84,7 +84,7 @@ def check_sufficiency(
 
 
 def agentic_retrieve(
-    gemini_client: GeminiClient, collection, incident_description: str, k_per_query: int = 2
+    amd_client: AMDClient, collection, incident_description: str, k_per_query: int = 2
 ) -> AgenticRetrievalResult:
     """Run the full agentic retrieval loop for one incident."""
     rounds: list[RetrievalRound] = []
@@ -92,18 +92,18 @@ def agentic_retrieve(
     all_retrieved: list[RetrievedChunk] = []
 
     for round_number in range(1, MAX_ROUNDS + 1):
-        plan = decide_what_to_search(gemini_client, incident_description, previous_feedback=feedback)
+        plan = decide_what_to_search(amd_client, incident_description, previous_feedback=feedback)
 
         round_chunks: list[RetrievedChunk] = []
         seen_ids: set[str] = {r.chunk.id for r in all_retrieved}
         for query in plan.queries:
-            for result in semantic_search(collection, gemini_client, query, k=k_per_query):
+            for result in semantic_search(collection, amd_client, query, k=k_per_query):
                 if result.chunk.id not in seen_ids:
                     round_chunks.append(result)
                     seen_ids.add(result.chunk.id)
 
         all_retrieved.extend(round_chunks)
-        sufficiency = check_sufficiency(gemini_client, incident_description, all_retrieved)
+        sufficiency = check_sufficiency(amd_client, incident_description, all_retrieved)
 
         rounds.append(
             RetrievalRound(round_number=round_number, plan=plan, retrieved=round_chunks, sufficiency=sufficiency)

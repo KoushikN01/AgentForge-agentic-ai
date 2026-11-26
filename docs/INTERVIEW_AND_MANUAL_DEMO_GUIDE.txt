@@ -1,0 +1,494 @@
+================================================================================
+  AGENTFORGE — PRACTICAL DEMO + INTERVIEW PREP GUIDE
+  Read this like you're explaining to a friend, then to an interviewer.
+================================================================================
+
+HOW TO USE THIS FILE
+--------------------
+1) First section  -> practice the product yourself (manual demo).
+2) Second section -> explain the project in simple human language.
+3) Third section  -> tech deep-dive (LLM, RAG, LangGraph, etc.).
+4) Fourth section -> interview Q&A you can almost speak out loud.
+5) Fifth section  -> why this matters in today's AI era.
+
+
+================================================================================
+PART 1 — PRACTICAL EXAMPLE: HOW TO RUN IT MANUALLY
+================================================================================
+
+PREREQUISITES (already set up if servers are running)
+-----------------------------------------------------
+- Backend:  http://127.0.0.1:8000   (Swagger: http://127.0.0.1:8000/docs)
+- Frontend: http://127.0.0.1:5173
+- AMD Token Lab key in root .env as OPENAI_API_KEY (OpenAI-compatible AMD API)
+- Model: DeepSeek-V4-Flash via OPENAI_BASE_URL=https://api.tokenlab.amd.com/v1
+
+If you need to start them yourself:
+
+  Terminal 1 (from project root):
+    .venv\Scripts\activate
+    cd backend
+    uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+  Terminal 2:
+    cd frontend
+    npm run dev -- --host 127.0.0.1 --port 5173
+
+
+THE BEST MANUAL DEMO INPUT (copy-paste this)
+--------------------------------------------
+Open http://127.0.0.1:5173
+
+Title:
+  Login returns 500
+
+Description:
+  POST /login returns HTTP 500 for valid credentials.
+  Users cannot authenticate. Suspected JWT secret / env var issue in auth.
+
+Severity:
+  High
+
+Click: Report incident
+Then open the incident and click: Start investigation
+
+
+WHY THIS INPUT IS A GOOD DEMO
+-----------------------------
+sample_project has an intentional bug:
+  code reads  os.environ["JWT_SECRET_KEY"]
+  docs say    JWT_SECRET
+
+So the system must:
+  - read logs (KeyError: JWT_SECRET_KEY)
+  - search code (auth.py)
+  - use RAG on docs/runbooks (JWT_SECRET documented name)
+  - diagnose the mismatch
+  - propose a one-line sandbox fix
+  - run relevant tests
+  - ask YOU to approve before touching real code
+
+
+WHAT TO OBSERVE WHILE IT RUNS (watch like an engineer)
+------------------------------------------------------
+1) Status changes
+   new -> in_progress -> awaiting_approval  (happy path)
+   OR failed if AMD is down / patch bad / retries exhausted
+
+2) Timeline / activity log
+   You should see nodes roughly in this order:
+     supervisor
+     investigation
+     knowledge
+     debugging
+     coding
+     testing
+     review
+     awaiting_approval
+
+3) Evidence section
+   Notice: raw signals from logs + code search, not vibes.
+   Example signals you may see:
+     - logs with KeyError: 'JWT_SECRET_KEY'
+     - app/auth.py line reading JWT_SECRET_KEY
+     - knowledge excerpts mentioning JWT_SECRET
+
+4) Root cause
+   Notice: a clear diagnosis + confidence score + supporting evidence.
+   Good answer sounds like:
+     "Code reads JWT_SECRET_KEY but docs/env use JWT_SECRET, causing KeyError -> 500"
+
+5) Proposed fix
+   Notice: find-and-replace style patch on ONE file (usually app/auth.py)
+     original:   os.environ["JWT_SECRET_KEY"]
+     replacement: os.environ["JWT_SECRET"]
+
+6) Tests
+   Notice: real pytest numbers (e.g. "3 passed, 0 failed"), not "AI says looks fine"
+
+7) Review
+   Notice: approved/rejected + risk level + concerns based on diff + tests
+
+8) Human approval
+   Approve  -> fix copied into real sample_project, status = resolved
+   Reject   -> real project untouched, status = failed
+
+
+WHAT TO NOTICE (the interview-worthy details)
+---------------------------------------------
+- Agents do NOT freely rewrite your repo. They edit a TEMP sandbox copy.
+- Only human approval can write to the real project.
+- Retries are bounded (MAX_RETRIES = 2). It cannot loop forever.
+- On retry, Coding gets feedback about previous test/review failure
+  (simple "reflection" pattern).
+- Structured outputs (Pydantic) keep agent-to-agent handoff reliable.
+- If AMD is temporarily unavailable, you may see retries / failed status
+  with a real error message — failures are recorded, not hidden.
+
+
+OTHER GOOD MANUAL INPUTS (optional)
+-----------------------------------
+A) Orders tax bug
+   Title: Order total missing sales tax
+   Description: GET order total returns amount without 8% tax even though TAX_RATE exists.
+   Severity: medium
+
+B) Orders 404 bug
+   Title: Unknown order returns 500
+   Description: GET /orders/999999 returns 500 instead of 404. Looks like KeyError not mapped to OrderNotFoundError.
+   Severity: high
+
+Tip: for demos, use ONE clear incident at a time. Don't start two investigations
+together if AMD is rate-limited / returning 503.
+
+
+WHAT SUCCESS LOOKS LIKE
+-----------------------
+- Frontend shows incident list + detail
+- Investigation finishes with awaiting_approval
+- Root cause mentions JWT_SECRET vs JWT_SECRET_KEY
+- Patch targets app/auth.py
+- Tests pass for the relevant auth tests
+- After Approve: sample_project/app/auth.py contains JWT_SECRET
+  (for learning demos, you can revert it back to JWT_SECRET_KEY afterwards)
+
+
+================================================================================
+PART 2 — EXPLAIN THE PROJECT IN SIMPLE, HUMAN LANGUAGE
+================================================================================
+
+30-SECOND VERSION (speak this)
+------------------------------
+"AgentForge is like a junior on-call engineer made of multiple AI agents.
+When someone reports a bug, it investigates logs and code, reads the
+docs using RAG, finds the root cause, writes a fix in a safe sandbox,
+runs real tests, reviews the change, and then waits for a human to
+approve before touching the real codebase."
+
+
+2-MINUTE VERSION (with tech stack woven in naturally)
+-----------------------------------------------------
+"Most AI demos are just a chatbot. AgentForge is a workflow.
+
+I built a React + Vite frontend where you report an incident.
+That hits a FastAPI backend, which stores incident state in SQLAlchemy
+(SQLite by default).
+
+The real brain is a LangGraph multi-agent pipeline. Each agent has one job:
+  1. Supervisor       - marks work as started
+  2. Investigation    - reads logs and greps code (tools), then LLM summarizes
+  3. Knowledge        - Agentic RAG over markdown docs in ChromaDB
+  4. Debugging        - produces a structured root-cause analysis
+  5. Coding           - proposes a patch, applied only in a temp sandbox
+  6. Testing          - runs real pytest, not LLM guesswork
+  7. Review           - checks the real diff + test results for safety
+
+The LLM provider is AMD Token Lab through an OpenAI-compatible client
+(DeepSeek-V4-Flash). Embeddings for RAG are local sentence-transformers,
+so retrieval stays private and cheap.
+
+Nothing reaches the real project until a human clicks Approve.
+That human-in-the-loop gate is the whole point — AI can investigate and
+propose, but production safety stays with a person."
+
+
+HOW TO EXPLAIN IT ON A WHITEBOARD (flow)
+----------------------------------------
+Bug report (UI)
+   |
+   v
+FastAPI + DB (IncidentState)
+   |
+   v
+LangGraph workflow
+   Supervisor -> Investigation -> Knowledge(RAG) -> Debugging
+        -> Coding -> Testing -> Review
+                          |         |
+                          +--retry--+
+                          |
+                   awaiting_approval
+                          |
+                   Human Approve/Reject
+                          |
+              Approve: apply to real project
+              Reject: leave real project alone
+
+
+================================================================================
+PART 3 — HOW THE CORE IDEAS WORK (SIMPLE + ACCURATE)
+================================================================================
+
+1) WHAT IS AN LLM?
+------------------
+A Large Language Model is a model that predicts useful text/code from
+context. In AgentForge it is used for REASONING tasks:
+  - summarize evidence
+  - plan retrieval queries
+  - diagnose root cause
+  - propose a patch
+  - review risk
+
+It is NOT used for:
+  - reading files (Python tools do that)
+  - running tests (pytest does that)
+  - applying approval to real code (human + deterministic function)
+
+Interview line:
+"I use the LLM where judgment is needed, and deterministic tools where
+correctness must be exact."
+
+
+2) WHAT IS RAG? (Retrieval-Augmented Generation)
+------------------------------------------------
+Problem: LLMs don't magically know YOUR docs/runbooks.
+RAG = retrieve relevant documents first, then ask the LLM with that context.
+
+In AgentForge:
+  - Docs live in knowledge_base/*.md
+  - At startup they are chunked and embedded into ChromaDB (in-memory)
+  - Embeddings are local (all-MiniLM-L6-v2), not a remote embedding API
+  - Knowledge Agent does AGENTIC RAG:
+      a) LLM generates 1-3 search queries from the incident
+      b) vector search retrieves chunks
+      c) LLM checks if enough info was retrieved
+      d) if not, refine queries and search again (max 2 rounds)
+  - Fallback: if LLM retrieval planning fails, keyword search still works
+
+Why this matters for the login bug:
+  Code alone shows JWT_SECRET_KEY.
+  Docs say JWT_SECRET.
+  RAG connects those two facts. That is the insight.
+
+
+3) WHAT IS LANGGRAPH?
+---------------------
+LangGraph is a library for building agent workflows as a STATE GRAPH
+(nodes + edges), not one giant prompt.
+
+In AgentForge:
+  - shared state = IncidentState (Pydantic)
+  - each node = one agent step
+  - after Review, route_after_review decides:
+      approve -> awaiting_approval
+      retry   -> coding again (with feedback)
+      fail    -> failed
+
+Interview line:
+"LangGraph made the approve/retry/fail branch an explicit, testable
+routing function instead of messy if/else buried in a script."
+
+
+4) WHAT ABOUT LANGCHAIN?
+------------------------
+LangChain is a broader ecosystem for LLM apps (prompting, chains, tools,
+integrations). LangGraph sits in that ecosystem and focuses on durable,
+graph-style agent orchestration with shared state.
+
+Honest interview answer for THIS project:
+"I used LangGraph for orchestration. The project is not a deep LangChain
+chains demo — the value is the multi-agent graph, tools, sandbox, and
+human approval. I can discuss LangChain concepts, but AgentForge's
+orchestration center is LangGraph StateGraph."
+
+
+5) STRUCTURED OUTPUTS (why Pydantic matters)
+--------------------------------------------
+Agents don't pass free-text poetry to each other.
+They return typed objects like:
+  RootCauseAnalysis { root_cause, confidence, supporting_evidence }
+  PatchProposal { target_file, original_snippet, replacement_snippet, ... }
+  ReviewResult { approved, risk_level, concerns, reasoning }
+
+If the model returns junk, validation fails loudly.
+That is how multi-agent systems stay reliable.
+
+
+6) SAFETY MODEL (say this confidently)
+--------------------------------------
+Assumption: the model is not evil, but it is often wrong.
+So AgentForge is designed to be safe even when the AI is wrong:
+  - sandbox isolation for patches
+  - path traversal guards
+  - exact snippet match required to apply patches
+  - real pytest execution
+  - bounded retries
+  - human approval is the only path to modify the real project
+
+
+================================================================================
+PART 4 — INTERVIEW Q&A (PRACTICE OUT LOUD)
+================================================================================
+
+Q1. What is AgentForge?
+A: A multi-agent AI system that investigates software incidents end-to-end:
+reads logs/code, retrieves docs with RAG, diagnoses root cause, proposes a
+sandbox fix, runs real tests, reviews the diff, and waits for human approval
+before changing the real project. Built with LangGraph, FastAPI, React,
+ChromaDB, and AMD Token Lab LLMs.
+
+
+Q2. Why multi-agent instead of one big prompt?
+A: Separation of concerns. Investigation gathers evidence, Debugging
+diagnoses, Coding patches, Testing verifies, Review checks safety.
+Each step has a narrow job and a typed output. Retries can re-run only
+coding with feedback instead of restarting the whole investigation.
+It is also easier to test and observe.
+
+
+Q3. Why LangGraph?
+A: Because the workflow is not linear forever — after review it can approve,
+retry, or fail. LangGraph makes that routing explicit and testable through
+shared IncidentState and route_after_review.
+
+
+Q4. How does your RAG work? Is it basic RAG?
+A: Not just "embed query and retrieve once." It is agentic RAG: the model
+plans queries, retrieves from Chroma, judges sufficiency, and may refine
+queries for a second round. Embeddings are local sentence-transformers.
+If the LLM planning call fails, keyword search is the fallback.
+
+
+Q5. Which LLM do you use and why?
+A: AMD Token Lab via an OpenAI-compatible API (DeepSeek-V4-Flash in config).
+I wrapped all provider calls in one AMDClient so agents never talk to the
+SDK directly. That makes provider swaps cleaner. Structured JSON is requested
+in JSON mode and validated with Pydantic; invalid output gets one repair attempt.
+
+
+Q6. How do you prevent the AI from breaking production code?
+A: Patches apply only to a throwaway sandbox copy. Path safety checks block
+traversal. Patch application requires exact unique snippet match. Tests are
+real pytest. Review inspects the actual diff. Only apply_human_decision()
+can copy a fixed file into the real project, and only after explicit approval.
+
+
+Q7. What happens if tests fail?
+A: Review/routing will not approve. If retries remain, Coding runs again with
+feedback from previous test/review results (reflection). After max retries,
+status becomes failed and the real project stays untouched.
+
+
+Q8. What is stored in the database?
+A: IncidentState as persisted JSON through SQLAlchemy — status, evidence,
+root cause, patch, test results, review, events/timeline, workspace path.
+Frontend polls the incident until it leaves in_progress.
+
+
+Q9. What was hard / what bugs did you hit?
+A (honest, strong answer):
+- Path resolution: API entrypoint initially pointed at backend/ instead of
+  repo root for knowledge_base/sample_project.
+- AMD structured output: dumping raw JSON Schema caused the model to echo
+  schema instead of values; fixed with example-shaped contracts + repair.
+- Transient 503s from the model service: added backoff retries.
+- Full pytest suite always fails because sample_project has 3 intentional
+  bugs; testing now focuses on the patch's relevant_test_path so one
+  incident can be evaluated fairly.
+
+
+Q10. What would you improve next?
+A:
+- Stream intermediate node progress to the UI (currently final state is the
+  main persisted progress signal).
+- Stronger evaluation dashboards for live model quality.
+- Optional queue/worker for long investigations instead of BackgroundTasks.
+- Persistent vector store if knowledge base grows large.
+- More robust patch formats (beyond single find-replace) with same safety.
+
+
+Q11. How is this different from ChatGPT wrapping a repo?
+A: ChatGPT can suggest a fix in chat. AgentForge is an operational workflow
+with tools, state, sandboxing, real tests, review gates, persistence,
+timeline observability, and a mandatory human approval boundary.
+
+
+Q12. Did you use LangChain heavily?
+A: The orchestration is LangGraph. I understand LangChain as the broader
+ecosystem, but this project's design focus is graph orchestration + tools +
+safety, not a chain-of-prompts demo.
+
+
+================================================================================
+PART 5 — BENEFITS, IMPACT, AND WHY THIS MATTERS NOW
+================================================================================
+
+BENEFITS YOU CAN CLAIM (backed by the project)
+----------------------------------------------
+1) Faster incident triage: evidence gathering is automated.
+2) Better grounding: RAG ties code symptoms to documented truth.
+3) Safer AI coding: sandbox + tests + review + human gate.
+4) Observable process: timeline of agent steps, not a black box answer.
+5) Testable architecture: graph routing and agents covered by automated tests.
+6) Practical engineering judgment: LLM only where needed; tools elsewhere.
+
+
+IMPACT IN THIS AI ERA
+---------------------
+Companies are moving from "chat with an LLM" to "agents that do work."
+But ungoverned agents that rewrite production are dangerous.
+
+AgentForge shows the mature pattern:
+  AI investigates and proposes
+  Systems verify
+  Humans decide
+
+That pattern is what serious AI engineering looks like in 2025+:
+agentic workflows + retrieval + tool use + evaluation + human-in-the-loop.
+
+
+WHAT MAKES IT DIFFERENT
+-----------------------
+Not different because "it uses AI."
+Different because:
+  - multi-agent specialization instead of one mega-prompt
+  - agentic RAG instead of naive single-shot retrieval
+  - real test execution instead of model self-confidence
+  - sandbox isolation instead of direct repo writes
+  - explicit LangGraph routing for retry/approve/fail
+  - human approval as a hard safety boundary
+
+
+ONE CLOSING LINE FOR INTERVIEWS
+-------------------------------
+"I didn't build a chatbot that talks about bugs.
+I built a controlled multi-agent system that investigates bugs the way an
+engineer would — with evidence, docs, tests, and a human final say."
+
+
+================================================================================
+PART 6 — QUICK CHEAT SHEET (MEMORIZE THESE)
+================================================================================
+
+Tech stack:
+  Frontend     : React + Vite
+  Backend      : FastAPI + Uvicorn
+  DB           : SQLAlchemy + SQLite (Postgres-ready via DATABASE_URL)
+  Orchestration: LangGraph StateGraph
+  LLM          : AMD Token Lab (OpenAI-compatible), DeepSeek-V4-Flash
+  RAG store    : ChromaDB (in-memory)
+  Embeddings   : sentence-transformers (all-MiniLM-L6-v2)
+  Validation   : Pydantic v2
+  Tests        : pytest
+  Sample app   : intentionally buggy sample_project
+
+7 agents:
+  Supervisor, Investigation, Knowledge, Debugging, Coding, Testing, Review
+  (+ human approval gate)
+
+Best demo incident:
+  Login returns 500 / JWT_SECRET vs JWT_SECRET_KEY
+
+Key folders:
+  backend/app/agents/   agent logic
+  backend/app/graph/    LangGraph workflow
+  backend/app/rag/      RAG pipeline
+  backend/app/llm/amd.py  only place talking to AMD API
+  frontend/src/         React UI
+  knowledge_base/       docs for RAG
+  sample_project/       buggy target app
+  evaluation/           eval harness
+
+
+================================================================================
+END OF GUIDE
+================================================================================

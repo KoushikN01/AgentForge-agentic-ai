@@ -2,7 +2,7 @@
 Builds the FastAPI application from already-constructed dependencies.
 
 Kept separate from app/main.py (the real entrypoint) so tests can build
-the exact same app wired to a stub GeminiClient, a small test knowledge
+the exact same app wired to a stub AMDClient, a small test knowledge
 base, and an in-memory database - without needing a real API key, real
 knowledge_base/, or a real database file. No dependency-injection
 framework: this is one plain function.
@@ -17,7 +17,7 @@ from app.api.routes import router as incidents_router
 
 
 def create_app(
-    gemini_client,
+    amd_client,
     kb_collection,
     sample_project_root: Path,
     session_factory,
@@ -30,7 +30,7 @@ def create_app(
         description="Multi-agent AI incident investigation platform.",
         version="0.1.0",
     )
-    app.state.gemini_client = gemini_client
+    app.state.amd_client = amd_client
     app.state.kb_collection = kb_collection
     app.state.sample_project_root = sample_project_root
     app.state.session_factory = session_factory

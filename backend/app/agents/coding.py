@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 
 from app.agents.workspace import PatchApplyError, apply_patch
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.models.agent_outputs import PatchProposal
 from app.models.incident_state import IncidentState
 from app.tools import repo_tools
@@ -44,7 +44,7 @@ def _relevant_file_contents(workspace_root: Path, evidence: list[str]) -> str:
     return "\n\n".join(sections)
 
 
-def build_coding_node(gemini_client: GeminiClient, workspace_root: Path):
+def build_coding_node(amd_client: AMDClient, workspace_root: Path):
     def propose_and_apply_patch(state: IncidentState) -> dict:
         # A test_result already on the state means a previous attempt ran.
         is_retry = state.test_result is not None
@@ -69,7 +69,7 @@ def build_coding_node(gemini_client: GeminiClient, workspace_root: Path):
         if feedback:
             prompt += f"\nA previous fix attempt did not work: {feedback}\nPropose a different fix.\n"
 
-        patch = gemini_client.generate_structured(
+        patch = amd_client.generate_structured(
             prompt,
             response_model=PatchProposal,
             system_instruction=(

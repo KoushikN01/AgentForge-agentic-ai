@@ -36,7 +36,7 @@ def create_access_token(user_id: int) -> str:
     library dependency to a small sample project) — it's a
     timestamp + user_id signed with HMAC-SHA256.
     """
-    secret = os.environ["JWT_SECRET_KEY"]
+    secret = os.environ["JWT_SECRET"]
     payload = f"{user_id}:{int(time.time())}"
     signature = hashlib.sha256(f"{payload}:{secret}".encode("utf-8")).hexdigest()
     return f"{payload}:{signature}"

@@ -1,4 +1,4 @@
-"""Tests for the demo script's project-setup helper (no Gemini involved)."""
+"""Tests for the demo script's project-setup helper (no AMD involved)."""
 
 import importlib.util
 from pathlib import Path

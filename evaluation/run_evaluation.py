@@ -14,14 +14,14 @@ broken in the codebase. Evaluating against bugs that don't exist would
 produce numbers that look thorough but mean nothing; this project's own
 rules explicitly forbid fabricated benchmark numbers.
 
-Gemini usage:
-  - No GEMINI_API_KEY in the environment -> runs with a SCRIPTED Gemini
+AMD usage:
+  - No OPENAI_API_KEY in the environment -> runs with a SCRIPTED AMD
     client (same fake-response pattern used throughout the test suite)
     and labels every result "mock". This still exercises the real graph,
     real tools, real sandbox, and real pytest runs - everything except
-    actual Gemini reasoning.
-  - A real GEMINI_API_KEY -> runs against the live Gemini API and labels
-    results "live". Root-cause/patch QUALITY with live Gemini is then
+    actual AMD reasoning.
+  - A real OPENAI_API_KEY -> runs against the live AMD API and labels
+    results "live". Root-cause/patch QUALITY with live AMD is then
     genuinely measured, not scripted.
 
 Usage:
@@ -41,7 +41,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
 from app.agents.workspace import create_incident_workspace  # noqa: E402
 from app.graph.workflow import MAX_RETRIES, build_graph  # noqa: E402
-from app.llm.gemini import GeminiClient, GeminiConfigError  # noqa: E402
+from app.llm.amd import AMDClient, AMDConfigError  # noqa: E402
 from app.models.agent_outputs import (  # noqa: E402
     EvidenceSummary,
     PatchProposal,
@@ -61,7 +61,7 @@ demo = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(demo)
 
 # The correct patch for each real bug - used both to drive the scripted
-# Gemini client (mock mode) and to judge correctness (both modes): a
+# AMD client (mock mode) and to judge correctness (both modes): a
 # patch is scored "correct" if it targets the same file as the real fix,
 # regardless of which mode produced it.
 _CORRECT_PATCHES: dict[str, PatchProposal] = {
@@ -92,7 +92,8 @@ _CORRECT_PATCHES: dict[str, PatchProposal] = {
 }
 
 
-def make_scripted_gemini(incident_key: str) -> GeminiClient:
+
+def make_scripted_amd(incident_key: str) -> AMDClient:
     """A fake client that proposes the correct patch on the first try."""
     client = MagicMock()
     client.embed_texts.side_effect = lambda texts, task_type="RETRIEVAL_DOCUMENT": [[1.0, 0.0] for _ in texts]
@@ -132,12 +133,12 @@ class EvalResult:
     error: str | None = None
 
 
-def run_one(incident_key: str, live_client: GeminiClient | None) -> EvalResult:
+def run_one(incident_key: str, live_client: AMDClient | None) -> EvalResult:
     title, description = demo.INCIDENTS[incident_key]
     project = demo.prepare_demo_project(incident_key)
     workspace = create_incident_workspace(project)
 
-    client = live_client or make_scripted_gemini(incident_key)
+    client = live_client or make_scripted_amd(incident_key)
     mode = "live" if live_client else "mock"
 
     start = time.monotonic()
@@ -177,13 +178,15 @@ def run_one(incident_key: str, live_client: GeminiClient | None) -> EvalResult:
 
 def main() -> None:
     try:
-        live_client = GeminiClient()
-        print("GEMINI_API_KEY found - evaluating against the LIVE Gemini API.\n")
-    except GeminiConfigError:
+        live_client = AMDClient()
+
+        print("OPENAI_API_KEY found - evaluating against the LIVE AMD API.\n")
+    except AMDConfigError:
         live_client = None
         print(
-            "No GEMINI_API_KEY set - evaluating with a SCRIPTED Gemini client.\n"
-            "This measures the graph/tools/sandbox/testing pipeline, NOT real Gemini quality.\n"
+
+            "No OPENAI_API_KEY set - evaluating with a SCRIPTED AMD client.\n"
+            "This measures the graph/tools/sandbox/testing pipeline, NOT real AMD quality.\n"
         )
 
     results = [run_one(key, live_client) for key in demo.INCIDENTS]

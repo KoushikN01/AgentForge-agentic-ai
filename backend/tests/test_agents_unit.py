@@ -1,7 +1,7 @@
 """
 Per-agent unit tests. Each agent runs against a REAL sandbox copy of
 sample_project (real tools, real patching, real pytest where relevant);
-only Gemini is mocked.
+only AMD is mocked.
 """
 
 from pathlib import Path

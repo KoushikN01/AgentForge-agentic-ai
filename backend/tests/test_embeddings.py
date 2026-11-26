@@ -1,98 +1,121 @@
 """
-Tests for GeminiClient.embed_texts.
+Tests for app.llm.embeddings.
 
-Mocks google.genai.Client, same pattern as test_gemini_client.py's
-generate_text/generate_structured tests: proves the request is built
-correctly and the response is parsed correctly, without a real API key
-or network access.
+These tests verify that the local semantic embedding module works correctly.
+They use a real sentence-transformers model (all-MiniLM-L6-v2) which is
+loaded lazily on first use. The model download happens on first test run;
+if the model is already cached locally the tests are fast.
+
+NOTE: These tests require network access for the FIRST download of the
+model, but will work offline on subsequent runs (model is cached).
+If the model cannot be downloaded, tests will fail with EmbeddingError.
 """
 
-from unittest.mock import MagicMock, patch
+import math
 
 import pytest
 
-from app.core.config import Settings
-from app.llm.gemini import GeminiClient, GeminiRequestError
+from app.llm.embeddings import (
+    DEFAULT_DIMENSIONS,
+    DEFAULT_EMBEDDING_MODEL_NAME,
+    EmbeddingError,
+    embed_local,
+    embed_texts,
+    get_embedding_dimension,
+    reset_model_cache,
+)
 
 
-def make_settings() -> Settings:
-    return Settings(
-        gemini_api_key="fake-test-key",
-        gemini_model="gemini-2.5-flash",
-        gemini_embedding_model="gemini-embedding-001",
-        database_url="sqlite:///:memory:",
-        log_level="INFO",
-        rag_mode="vector",
-    )
+@pytest.fixture(autouse=True)
+def reset_cache():
+    """Reset the model cache between tests so each test starts fresh."""
+    reset_model_cache()
+    yield
+    reset_model_cache()
 
 
-def _mock_embedding_response(vectors: list[list[float]]):
-    embeddings = [MagicMock(values=v) for v in vectors]
-    return MagicMock(embeddings=embeddings)
+def test_default_embedding_model_is_all_minilm_l6_v2():
+    assert DEFAULT_EMBEDDING_MODEL_NAME == "all-MiniLM-L6-v2"
+    assert DEFAULT_DIMENSIONS == 384
 
 
-@patch("app.llm.gemini.genai.Client")
-def test_embed_texts_returns_one_vector_per_input(mock_client_cls):
-    mock_client = MagicMock()
-    mock_client.models.embed_content.return_value = _mock_embedding_response(
-        [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
-    )
-    mock_client_cls.return_value = mock_client
+def test_embed_local_returns_384_dim_normalized_vector():
+    vector = embed_local("hello world")
 
-    client = GeminiClient(config=make_settings())
-    result = client.embed_texts(["first text", "second text"])
-
-    assert result == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
-
-    _, kwargs = mock_client.models.embed_content.call_args
-    assert kwargs["model"] == "gemini-embedding-001"
-    assert kwargs["contents"] == ["first text", "second text"]
-    assert kwargs["config"].task_type == "RETRIEVAL_DOCUMENT"
-    assert kwargs["config"].output_dimensionality == 768
+    assert len(vector) == 384
+    # The vector must be L2-normalized (unit length).
+    norm = math.sqrt(sum(v * v for v in vector))
+    assert norm == pytest.approx(1.0, rel=1e-3)
 
 
-@patch("app.llm.gemini.genai.Client")
-def test_embed_texts_uses_retrieval_query_task_type_when_requested(mock_client_cls):
-    mock_client = MagicMock()
-    mock_client.models.embed_content.return_value = _mock_embedding_response([[0.1, 0.2]])
-    mock_client_cls.return_value = mock_client
+def test_embed_texts_returns_matching_number_of_vectors():
+    texts = ["first document", "second document", "third document"]
+    vectors = embed_texts(texts)
 
-    client = GeminiClient(config=make_settings())
-    client.embed_texts(["a search query"], task_type="RETRIEVAL_QUERY")
-
-    _, kwargs = mock_client.models.embed_content.call_args
-    assert kwargs["config"].task_type == "RETRIEVAL_QUERY"
+    assert len(vectors) == len(texts)
+    for vector in vectors:
+        assert len(vector) == 384
 
 
-def test_embed_texts_returns_empty_list_for_empty_input():
-    # No API key needed here — embed_texts([]) should short-circuit
-    # before ever building a GeminiClient... but GeminiClient itself
-    # still needs a key to construct. Use a fake key and don't mock,
-    # since embed_content should never actually be called.
-    with patch("app.llm.gemini.genai.Client"):
-        client = GeminiClient(config=make_settings())
-        assert client.embed_texts([]) == []
+def test_embed_texts_handles_empty_input():
+    assert embed_texts([]) == []
 
 
-@patch("app.llm.gemini.genai.Client")
-def test_embed_texts_raises_on_empty_response(mock_client_cls):
-    mock_client = MagicMock()
-    mock_client.models.embed_content.return_value = MagicMock(embeddings=[])
-    mock_client_cls.return_value = mock_client
+def test_embed_texts_returns_different_vectors_for_different_texts():
+    v1 = embed_texts(["login error"])[0]
+    v2 = embed_texts(["order tax calculation"])[0]
 
-    client = GeminiClient(config=make_settings())
-
-    with pytest.raises(GeminiRequestError, match="no embeddings"):
-        client.embed_texts(["hello"])
+    # Different texts should produce different vectors.
+    assert v1 != v2
 
 
-@patch("app.llm.gemini.genai.Client")
-def test_embed_texts_wraps_sdk_errors(mock_client_cls):
-    mock_client = MagicMock()
-    mock_client.models.embed_content.side_effect = RuntimeError("quota exceeded")
-    mock_client_cls.return_value = mock_client
+def test_embed_texts_returns_similar_vectors_for_similar_texts():
+    v1 = embed_texts(["how to fix the login"])[0]
+    v2 = embed_texts(["login is failing"])[0]
+    v3 = embed_texts(["banana muffin recipe"])[0]
 
-    client = GeminiClient(config=make_settings())
+    # Cosine similarity: similar texts should be closer than unrelated ones.
+    def cos_sim(a, b):
+        dot = sum(x * y for x, y in zip(a, b))
+        return dot  # vectors are already normalized
 
-    with pytest.raises(GeminiRequestError, match="quota exceeded"):
-        client.embed_texts(["hello"])
+    sim_similar = cos_sim(v1, v2)
+    sim_unrelated = cos_sim(v1, v3)
+
+    assert sim_similar > sim_unrelated
+
+
+def test_embed_texts_is_deterministic():
+    v1 = embed_texts(["same text"])[0]
+    v2 = embed_texts(["same text"])[0]
+
+    assert v1 == pytest.approx(v2)
+
+
+def test_embed_texts_handles_non_string_inputs():
+    # Should not crash with bytes or ints — we convert to str.
+    vectors = embed_texts(["text", 123, b"bytes"])
+    assert len(vectors) == 3
+
+
+def test_get_embedding_dimension_returns_384():
+    dim = get_embedding_dimension()
+    assert dim == 384
+
+
+def test_embed_texts_accepts_model_name_override():
+    # Overriding with the same model should work fine.
+    vectors = embed_texts(["test"], model_name="all-MiniLM-L6-v2")
+    assert len(vectors) == 1
+    assert len(vectors[0]) == 384
+
+
+def test_embed_texts_raises_clear_error_for_invalid_model():
+    with pytest.raises(EmbeddingError, match="Failed to load embedding model"):
+        embed_texts(["test"], model_name="this-model-does-not-exist-12345")
+
+
+def test_embed_local_returns_same_as_embed_texts():
+    single = embed_local("test sentence")
+    batch = embed_texts(["test sentence"])[0]
+    assert single == pytest.approx(batch)

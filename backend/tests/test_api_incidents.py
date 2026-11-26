@@ -1,7 +1,7 @@
 """
 End-to-end tests for the Phase 5 API, using FastAPI's TestClient against
 the REAL app (app_factory.create_app), a REAL in-memory database, and a
-REAL sandbox workspace/sample_project copy. Only Gemini is scripted -
+REAL sandbox workspace/sample_project copy. Only AMD is scripted -
 same fake-client pattern as test_graph_integration.py.
 
 The background task started by POST /investigate has, by the time
@@ -42,7 +42,8 @@ BAD_PATCH = PatchProposal(
 )
 
 
-def make_scripted_gemini(patches: list[PatchProposal]):
+
+def make_scripted_amd(patches: list[PatchProposal]):
     patch_iter = iter(patches)
     client = MagicMock()
     client.embed_texts.return_value = [[1.0, 0.0]]
@@ -99,7 +100,7 @@ def project_copy(tmp_path):
 
 def make_client(project_copy: Path, patches: list[PatchProposal]) -> TestClient:
     app = create_app(
-        gemini_client=make_scripted_gemini(patches),
+        amd_client=make_scripted_amd(patches),
         kb_collection=make_kb_collection(),
         sample_project_root=project_copy,
         session_factory=create_session_factory("sqlite:///:memory:"),
@@ -295,7 +296,7 @@ def test_investigation_that_crashes_is_recorded_as_failed_not_lost(project_copy)
     client = make_client(project_copy, [GOOD_PATCH])
     # Force a real crash inside the workflow by making the scripted client
     # blow up instead of returning a structured response.
-    client.app.state.gemini_client.generate_structured.side_effect = RuntimeError("simulated Gemini outage")
+    client.app.state.amd_client.generate_structured.side_effect = RuntimeError("simulated AMD outage")
     incident_id = client.post("/incidents", json={"title": "x", "description": "y"}).json()["id"]
 
     client.post(f"/incidents/{incident_id}/investigate")

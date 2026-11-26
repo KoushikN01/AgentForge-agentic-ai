@@ -1,8 +1,8 @@
 """
 Real entrypoint: `uvicorn app.main:app --reload` (from backend/).
 
-Builds the real dependencies (a real GeminiClient - which requires
-GEMINI_API_KEY - a real SQLite/Postgres database, and a real ingested
+Builds the real dependencies (a real AMDClient - which requires
+OPENAI_API_KEY - a real SQLite/Postgres database, and a real ingested
 knowledge_base/) once at import time, then builds the app with them via
 app.api.app_factory.create_app. Ingesting the knowledge base here means
 every request reuses the same in-memory Chroma collection rather than
@@ -18,18 +18,21 @@ from pathlib import Path
 from app.api.app_factory import create_app
 from app.core.config import settings
 from app.db.database import create_session_factory
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.rag.ingest import ingest_knowledge_base
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+# backend/app/main.py -> parents[2] is the repo root (sibling of backend/,
+# knowledge_base/, sample_project/). parent.parent would stop at backend/
+# and miss those directories both locally and in the Docker image layout.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-gemini_client = GeminiClient()
+amd_client = AMDClient()
 session_factory = create_session_factory(settings.database_url)
-kb_collection = ingest_knowledge_base(PROJECT_ROOT / "knowledge_base", gemini_client)
+kb_collection = ingest_knowledge_base(PROJECT_ROOT / "knowledge_base", amd_client)
 sample_project_root = PROJECT_ROOT / "sample_project"
 
 app = create_app(
-    gemini_client,
+    amd_client,
     kb_collection,
     sample_project_root,
     session_factory,

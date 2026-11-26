@@ -1,7 +1,7 @@
 """
 Tests for app.rag.ingest.
 
-GeminiClient.embed_texts is mocked (no real API key/network), but
+AMDClient.embed_texts is mocked (no real API key/network), but
 everything else — reading knowledge_base/*.md via doc_tools, chunking,
 and storing in a real Chroma collection — genuinely runs.
 """
@@ -24,9 +24,10 @@ def sample_kb(tmp_path):
     return tmp_path
 
 
-def make_stub_gemini_client(vector_size: int = 4):
-    """A fake GeminiClient that returns a deterministic vector per text
-    (based on the text's length) instead of calling the real Gemini API."""
+
+def make_stub_amd_client(vector_size: int = 4):
+    """A fake AMDClient that returns a deterministic vector per text
+    (based on the text's length) instead of calling the real AMD API."""
     client = MagicMock()
 
     def fake_embed(texts, task_type="RETRIEVAL_DOCUMENT"):
@@ -50,7 +51,7 @@ def test_build_chunks_returns_empty_list_for_empty_knowledge_base(tmp_path):
 
 
 def test_ingest_knowledge_base_populates_a_queryable_collection(sample_kb):
-    stub_client = make_stub_gemini_client()
+    stub_client = make_stub_amd_client()
 
     collection = ingest_knowledge_base(sample_kb, stub_client)
 

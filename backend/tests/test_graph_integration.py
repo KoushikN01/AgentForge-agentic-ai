@@ -9,10 +9,10 @@ supervisor -> investigation -> knowledge -> debugging -> coding -> testing
 
 What is real: the LangGraph graph, all agent code, the log/repo/doc tools,
 the sandbox workspace, patch application, and REAL pytest runs against the
-sandbox copy of sample_project. What is scripted: Gemini. The fake client
+sandbox copy of sample_project. What is scripted: AMD. The fake client
 below returns canned structured answers (a correct patch, a bad patch, a
 review that approves only when tests really passed). This proves the
-plumbing and routing; it does NOT prove real Gemini writes good patches.
+plumbing and routing; it does NOT prove real AMD writes good patches.
 """
 
 import shutil
@@ -53,8 +53,9 @@ BAD_PATCH = PatchProposal(
 )
 
 
-def make_scripted_gemini(patches: list[PatchProposal]):
-    """A fake GeminiClient that answers each structured request by type."""
+
+def make_scripted_amd(patches: list[PatchProposal]):
+    """A fake AMDClient that answers each structured request by type."""
     patch_iter = iter(patches)
     client = MagicMock()
     client.embed_texts.return_value = [[1.0, 0.0]]
@@ -119,7 +120,7 @@ def project_copy(tmp_path):
 
 def run_graph(real_root: Path, patches: list[PatchProposal]):
     workspace = create_incident_workspace(real_root)
-    client = make_scripted_gemini(patches)
+    client = make_scripted_amd(patches)
     graph = build_graph(client, make_knowledge_collection(), real_root, workspace)
     initial = IncidentState(
         incident=Incident(title="Order total is wrong", description="GET /api/orders/101 returns 45.00, expected 48.60")

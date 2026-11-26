@@ -5,23 +5,23 @@ The LangGraph workflow tying every agent together.
       |
     supervisor       (marks incident IN_PROGRESS)
       |
-    investigation    (logs + repo evidence; 1 Gemini call to summarize)
+    investigation    (logs + repo evidence; 1 AMD call to summarize)
       |
     knowledge        (Phase 3 agentic RAG over knowledge_base/)
       |
-    debugging        (1 Gemini call -> RootCauseAnalysis)
+    debugging        (1 AMD call -> RootCauseAnalysis)
       |
-    coding  <-----.  (1 Gemini call -> PatchProposal; applied to SANDBOX only)
+    coding  <-----.  (1 AMD call -> PatchProposal; applied to SANDBOX only)
       |           |
     testing       |  (real pytest run in the sandbox, no LLM)
       |           |
-    review -------+  (1 Gemini call -> ReviewResult)
+    review -------+  (1 AMD call -> ReviewResult)
       | route_after_review
       |-- approved and tests passed --> awaiting_approval --> END
       |-- otherwise, retries left   --> back to coding
       '-- otherwise, retries used   --> failed --> END
 
-Every Gemini call goes through the one GeminiClient from Phase 1; every
+Every AMD call goes through the one AMDClient from Phase 1; every
 filesystem/test action goes through the Phase 2 tools, scoped to the
 sandbox workspace.
 """
@@ -31,7 +31,7 @@ from pathlib import Path
 from langgraph.graph import END, START, StateGraph
 
 from app.agents import coding, debugging, human_approval, investigation, knowledge, review, supervisor, testing
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.models.incident_state import IncidentState
 
 # Retries AFTER the first attempt, so the Coding Agent runs at most
@@ -52,7 +52,7 @@ def route_after_review(state: IncidentState) -> str:
 
 
 def build_graph(
-    gemini_client: GeminiClient,
+    amd_client: AMDClient,
     knowledge_base_collection,
     sample_project_root: Path,
     workspace_root: Path,
@@ -73,15 +73,15 @@ def build_graph(
     graph = StateGraph(IncidentState)
 
     graph.add_node("supervisor", supervisor.start_investigation)
-    graph.add_node("investigation", investigation.build_investigation_node(gemini_client, workspace_root))
+    graph.add_node("investigation", investigation.build_investigation_node(amd_client, workspace_root))
     graph.add_node(
         "knowledge",
-        knowledge.build_knowledge_node(gemini_client, knowledge_base_collection, knowledge_base_root, rag_mode),
+        knowledge.build_knowledge_node(amd_client, knowledge_base_collection, knowledge_base_root, rag_mode),
     )
-    graph.add_node("debugging", debugging.build_debugging_node(gemini_client))
-    graph.add_node("coding", coding.build_coding_node(gemini_client, workspace_root))
+    graph.add_node("debugging", debugging.build_debugging_node(amd_client))
+    graph.add_node("coding", coding.build_coding_node(amd_client, workspace_root))
     graph.add_node("testing", testing.build_testing_node(workspace_root))
-    graph.add_node("review", review.build_review_node(gemini_client, sample_project_root, workspace_root))
+    graph.add_node("review", review.build_review_node(amd_client, sample_project_root, workspace_root))
     graph.add_node("awaiting_approval", human_approval.mark_awaiting_approval)
     graph.add_node("failed", human_approval.mark_failed)
 

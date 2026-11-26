@@ -1,7 +1,7 @@
 """
 Tests for app.models.incident_state.
 
-Pure Pydantic model tests — no Gemini, no network.
+Pure Pydantic model tests — no AMD, no network.
 """
 
 import pytest

@@ -19,10 +19,11 @@ def load_eval_module():
     return module
 
 
-def test_scripted_gemini_proposes_the_correct_patch_for_every_incident():
+
+def test_scripted_amd_proposes_the_correct_patch_for_every_incident():
     ev = load_eval_module()
     for key in ev.demo.INCIDENTS:
-        client = ev.make_scripted_gemini(key)
+        client = ev.make_scripted_amd(key)
         from app.models.agent_outputs import PatchProposal
 
         patch = client.generate_structured("prompt", response_model=PatchProposal)

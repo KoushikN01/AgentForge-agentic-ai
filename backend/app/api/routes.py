@@ -45,7 +45,7 @@ from app.api.schemas import ApprovalRequest, CreateIncidentRequest, FinalReportR
 from app.db import repository
 from app.db.models import IncidentRecord
 from app.graph.workflow import build_graph
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.models.agent_outputs import PatchProposal
 from app.models.events import WorkflowEvent
 from app.models.incident_state import Incident, IncidentState, IncidentStatus
@@ -56,7 +56,7 @@ router = APIRouter(prefix="/incidents", tags=["incidents"])
 def _run_investigation(
     incident_id: str,
     session_factory,
-    gemini_client: GeminiClient,
+    amd_client: AMDClient,
     kb_collection,
     sample_project_root: Path,
     knowledge_base_root: Path | None,
@@ -67,7 +67,7 @@ def _run_investigation(
     node-by-node (via .stream(), not .invoke()) so each node's completion
     can be timed and recorded as a WorkflowEvent, and persist whatever
     state results - including a FAILED state if the graph itself raises,
-    so a real error (a Gemini failure, a bug) is recorded and visible via
+    so a real error (an AMD failure, a bug) is recorded and visible via
     GET /incidents/{id}, never silently lost.
     """
     with session_factory() as session:
@@ -82,7 +82,7 @@ def _run_investigation(
         repository.save_state(session, state)
 
         graph = build_graph(
-            gemini_client, kb_collection, sample_project_root, workspace, knowledge_base_root, rag_mode
+            amd_client, kb_collection, sample_project_root, workspace, knowledge_base_root, rag_mode
         )
 
         events: list[WorkflowEvent] = []
@@ -213,7 +213,7 @@ def start_investigation(incident_id: str, background_tasks: BackgroundTasks, req
         _run_investigation,
         incident_id,
         app_state.session_factory,
-        app_state.gemini_client,
+        app_state.amd_client,
         app_state.kb_collection,
         app_state.sample_project_root,
         app_state.knowledge_base_root,

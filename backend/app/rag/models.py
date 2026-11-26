@@ -30,7 +30,7 @@ class RetrievalPlan(BaseModel):
     What the Knowledge/RAG agent decided it needs to search for.
 
     This is the "decide what information is needed" step of agentic RAG —
-    Gemini reads the incident description and proposes search queries,
+    AMD reads the incident description and proposes search queries,
     rather than the incident text itself being used as the query verbatim.
     """
 

@@ -1,9 +1,9 @@
 """
 Demo script: ingest knowledge_base/ and run agentic retrieval against a
-real Gemini API for one sample incident.
+real AMD API for one sample incident.
 
-Requires a real GEMINI_API_KEY in your .env file — this script makes
-real, billed (though very cheap) calls to Gemini and has NOT been run in
+Requires a real OPENAI_API_KEY in your .env file — this script makes
+real, billed (though very cheap) calls to AMD and has NOT been run in
 the environment this project was built in, since no API key was
 available there. See BUILD_VERIFICATION.md.
 
@@ -18,7 +18,7 @@ from pathlib import Path
 # without needing the project installed as a package first.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-from app.llm.gemini import GeminiClient, GeminiConfigError  # noqa: E402
+from app.llm.amd import AMDClient, AMDConfigError  # noqa: E402
 from app.rag.agentic_retrieval import agentic_retrieve  # noqa: E402
 from app.rag.ingest import ingest_knowledge_base  # noqa: E402
 
@@ -30,8 +30,8 @@ def main() -> None:
     knowledge_base = project_root / "knowledge_base"
 
     try:
-        client = GeminiClient()
-    except GeminiConfigError as exc:
+        client = AMDClient()
+    except AMDConfigError as exc:
         print(f"Can't run the demo: {exc}")
         return
 

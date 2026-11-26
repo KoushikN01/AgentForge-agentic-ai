@@ -1,17 +1,16 @@
 """
 Vector store wrapper around Chroma (chromadb).
 
-This is the only file in the project that imports chromadb — same
-one-file-per-dependency pattern as app/llm/gemini.py, so the vector store
+This is the only file in the project that imports chromadb — same one-file-per-dependency pattern as app/llm/amd.py, so the vector store
 could be swapped (e.g. for FAISS) without touching the rest of the RAG
 pipeline.
 
 IMPORTANT: we always pass our own precomputed embeddings (from
-GeminiClient.embed_texts) into Chroma, and never let Chroma compute
+AMDClient.embed_texts) into Chroma, and never let Chroma compute
 embeddings itself. Chroma's default behavior is to download a
 sentence-transformers model the first time it's used — we don't want a
 silent network dependency, and we want every embedding in the system to
-come from the same Gemini model.
+come from the same embedding model.
 """
 
 import chromadb

@@ -9,7 +9,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.agents.knowledge import build_knowledge_node
-from app.llm.gemini import GeminiRequestError
+
+from app.llm.amd import AMDRequestError
 from app.models.incident_state import Incident, IncidentState
 
 
@@ -19,7 +20,8 @@ def kb_root(tmp_path):
     return tmp_path
 
 
-def test_keyword_mode_never_calls_gemini(kb_root):
+
+def test_keyword_mode_never_calls_amd(kb_root):
     client = MagicMock()
     node = build_knowledge_node(client, MagicMock(), kb_root, rag_mode="keyword")
     state = IncidentState(incident=Incident(title="Login returns 500", description="JWT_SECRET missing"))
@@ -38,12 +40,12 @@ def test_keyword_mode_without_a_root_raises_clear_error():
         node(IncidentState(incident=Incident(title="x", description="y")))
 
 
-def test_vector_mode_falls_back_to_keyword_when_gemini_fails(kb_root):
+def test_vector_mode_falls_back_to_keyword_when_amd_fails(kb_root):
     client = MagicMock()
-    # agentic_retrieve's first Gemini call is decide_what_to_search()
+    # agentic_retrieve's first AMD call is decide_what_to_search()
     # (generate_structured); failing here is what a real quota/auth error
     # looks like, and is what the fallback needs to handle.
-    client.generate_structured.side_effect = GeminiRequestError("simulated quota exceeded")
+    client.generate_structured.side_effect = AMDRequestError("simulated quota exceeded")
     node = build_knowledge_node(client, MagicMock(), kb_root, rag_mode="vector")
     state = IncidentState(incident=Incident(title="Login returns 500", description="JWT_SECRET missing"))
 
@@ -55,8 +57,8 @@ def test_vector_mode_falls_back_to_keyword_when_gemini_fails(kb_root):
 
 def test_vector_mode_without_fallback_root_propagates_the_error():
     client = MagicMock()
-    client.generate_structured.side_effect = GeminiRequestError("simulated quota exceeded")
+    client.generate_structured.side_effect = AMDRequestError("simulated quota exceeded")
     node = build_knowledge_node(client, MagicMock(), knowledge_base_root=None, rag_mode="vector")
 
-    with pytest.raises(GeminiRequestError):
+    with pytest.raises(AMDRequestError):
         node(IncidentState(incident=Incident(title="x", description="y")))

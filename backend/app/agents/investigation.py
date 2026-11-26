@@ -2,7 +2,7 @@
 Investigation Agent.
 
 Gathers evidence with the Phase 2 tools (log_tools, repo_tools) - plain
-deterministic Python - then makes ONE Gemini call to summarize what was
+deterministic Python - then makes ONE AMD call to summarize what was
 found. Reading and filtering logs doesn't need an LLM; making sense of
 them does.
 
@@ -11,14 +11,14 @@ them does.
                                    repo_tools.search_repository
                                         |
                               raw evidence (logs + code matches)
-                                        | ONE Gemini call
+                                        | ONE AMD call
                               EvidenceSummary (key_findings)
 """
 
 import re
 from pathlib import Path
 
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.models.agent_outputs import EvidenceSummary
 from app.models.incident_state import IncidentState
 from app.tools import log_tools, repo_tools
@@ -39,7 +39,7 @@ def _extract_search_terms(message: str) -> list[str]:
     return terms
 
 
-def build_investigation_node(gemini_client: GeminiClient, workspace_root: Path):
+def build_investigation_node(amd_client: AMDClient, workspace_root: Path):
     def investigate(state: IncidentState) -> dict:
         log_entries = log_tools.read_log_entries(workspace_root, "logs/app.log")
         error_entries = log_tools.filter_by_level(log_entries, "ERROR")
@@ -62,7 +62,7 @@ def build_investigation_node(gemini_client: GeminiClient, workspace_root: Path):
             f"Incident: {state.incident.title}\n{state.incident.description}\n\n"
             "Raw evidence gathered from logs and source code:\n" + "\n".join(f"- {e}" for e in evidence)
         )
-        summary = gemini_client.generate_structured(
+        summary = amd_client.generate_structured(
             prompt,
             response_model=EvidenceSummary,
             system_instruction=(

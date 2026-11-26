@@ -1,7 +1,7 @@
 """
 Dependency providers for the API routes.
 
-Everything a route needs (the Gemini client, the ingested knowledge base
+Everything a route needs (the AMD client, the ingested knowledge base
 collection, the sample project root, and a DB session factory) is
 attached to `app.state` once, at app construction time (see
 app_factory.create_app) - not built inside each request, and not a
@@ -14,7 +14,7 @@ from pathlib import Path
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 
 
 def get_db(request: Request) -> Session:
@@ -22,8 +22,8 @@ def get_db(request: Request) -> Session:
         yield session
 
 
-def get_gemini_client(request: Request) -> GeminiClient:
-    return request.app.state.gemini_client
+def get_amd_client(request: Request) -> AMDClient:
+    return request.app.state.amd_client
 
 
 def get_kb_collection(request: Request):

@@ -10,12 +10,12 @@ for being risky, out of scope, or not matching the diagnosed root cause.
 from pathlib import Path
 
 from app.agents.workspace import compute_diff
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.models.agent_outputs import ReviewResult
 from app.models.incident_state import IncidentState
 
 
-def build_review_node(gemini_client: GeminiClient, sample_project_root: Path, workspace_root: Path):
+def build_review_node(amd_client: AMDClient, sample_project_root: Path, workspace_root: Path):
     def review_patch(state: IncidentState) -> dict:
         if state.patch_proposal is None:
             # Coding always runs before review, but fail safe rather than crash.
@@ -34,7 +34,7 @@ def build_review_node(gemini_client: GeminiClient, sample_project_root: Path, wo
             f"Actual diff:\n{diff}\n\n"
             f"Test results: {test_summary}"
         )
-        review = gemini_client.generate_structured(
+        review = amd_client.generate_structured(
             prompt,
             response_model=ReviewResult,
             system_instruction=(

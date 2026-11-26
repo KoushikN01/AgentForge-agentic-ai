@@ -1,8 +1,8 @@
 """
 Structured output schemas for the Phase 4 agents.
 
-Each of these is a Pydantic model an agent asks Gemini to return via
-GeminiClient.generate_structured() (see app/llm/gemini.py). Living in
+Each of these is a Pydantic model an agent asks AMD to return via
+AMDClient.generate_structured() (see app/llm/amd.py). Living in
 app/models/ (not app/agents/) keeps the layering one-directional:
 app/agents/ depends on app/models/, never the other way around.
 """

@@ -36,8 +36,11 @@ def run_tests(project_root: Path, test_path: str = "tests") -> TestRunResult:
     project_root = project_root.resolve()
     target = resolve_within_root(project_root, test_path)
 
+    # --color=no ensures the captured stdout is plain text without ANSI
+    # escape sequences, so callers can reliably search for strings like
+    # "FAILED tests/" in the output.
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", str(target), "-v", "--tb=short"],
+        [sys.executable, "-m", "pytest", str(target), "-v", "--tb=short", "--color=no"],
         cwd=project_root,
         capture_output=True,
         text=True,

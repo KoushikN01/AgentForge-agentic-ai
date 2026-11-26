@@ -5,15 +5,15 @@ Wraps Phase 3's retrieval so the Debugging Agent gets grounded
 documentation context. Two retrieval strategies, controlled by
 Settings.rag_mode (env var RAG_MODE):
 
-- "vector" (default): agentic_retrieve() - Gemini decides what to search
+- "vector" (default): agentic_retrieve() - AMD decides what to search
   for, retrieves, judges sufficiency, retries if needed (see
   app/rag/agentic_retrieval.py). If that fails for any reason (no API
-  key, a quota error, a network error - anything GeminiRequestError
+  key, a quota error, a network error - anything AMDRequestError
   covers), this node FALLS BACK to free keyword search
   (app/tools/doc_tools.search_docs) rather than returning no knowledge
   context at all. The fallback is recorded in the returned messages, not
   hidden.
-- "keyword": always use doc_tools.search_docs directly - zero Gemini
+- "keyword": always use doc_tools.search_docs directly - zero AMD
   calls, zero cost, works with no API key at all.
 
 Either way the Debugging Agent sees the same shape of data
@@ -23,7 +23,7 @@ produced it.
 
 from pathlib import Path
 
-from app.llm.gemini import GeminiClient, GeminiRequestError
+from app.llm.amd import AMDClient, AMDRequestError
 from app.models.incident_state import IncidentState
 from app.rag.agentic_retrieval import agentic_retrieve
 from app.tools import doc_tools
@@ -55,7 +55,7 @@ def _keyword_context(knowledge_base_root: Path, state: IncidentState) -> list[st
 
 
 def build_knowledge_node(
-    gemini_client: GeminiClient,
+    amd_client: AMDClient,
     knowledge_base_collection,
     knowledge_base_root: Path | None = None,
     rag_mode: str = "vector",
@@ -72,8 +72,8 @@ def build_knowledge_node(
 
         description = f"{state.incident.title}\n{state.incident.description}"
         try:
-            result = agentic_retrieve(gemini_client, knowledge_base_collection, description)
-        except GeminiRequestError as exc:
+            result = agentic_retrieve(amd_client, knowledge_base_collection, description)
+        except AMDRequestError as exc:
             if knowledge_base_root is None:
                 raise  # no fallback available - propagate like before
             context = _keyword_context(knowledge_base_root, state)

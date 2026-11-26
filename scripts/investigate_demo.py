@@ -1,9 +1,9 @@
 """
 End-to-end demo: run the full multi-agent LangGraph workflow against a
-real Gemini API, then ask YOU whether to approve the proposed fix.
+real AMD API, then ask YOU whether to approve the proposed fix.
 
-Requires GEMINI_API_KEY in your .env file. This makes real (small, cheap)
-Gemini calls and has NOT been run in the environment this project was
+Requires OPENAI_API_KEY in your .env file. This makes real (small, cheap)
+AMD calls and has NOT been run in the environment this project was
 built in, because no API key was available there - see BUILD_VERIFICATION.md.
 
 Safety:
@@ -37,7 +37,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 from app.agents.human_approval import apply_human_decision  # noqa: E402
 from app.agents.workspace import create_incident_workspace  # noqa: E402
 from app.graph.workflow import build_graph  # noqa: E402
-from app.llm.gemini import GeminiClient, GeminiConfigError, GeminiRequestError  # noqa: E402
+from app.llm.amd import AMDClient, AMDConfigError, AMDRequestError  # noqa: E402
 from app.models.incident_state import Incident, IncidentState, IncidentStatus  # noqa: E402
 from app.rag.ingest import ingest_knowledge_base  # noqa: E402
 from app.tools.test_tools import run_tests  # noqa: E402
@@ -104,8 +104,8 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
-        client = GeminiClient()
-    except GeminiConfigError as exc:
+        client = AMDClient()
+    except AMDConfigError as exc:
         print(f"Can't run the demo: {exc}")
         return
 
@@ -121,7 +121,7 @@ def main() -> None:
     print(f"Tests in demo project BEFORE: {run_tests(demo_project).stdout.strip().splitlines()[-1]}")
 
     try:
-        print_section("Ingesting knowledge base (Gemini embeddings)")
+        print_section("Ingesting knowledge base (AMD embeddings)")
         collection = ingest_knowledge_base(PROJECT_ROOT / "knowledge_base", client)
         print(f"Stored {collection.count()} chunks.")
 
@@ -136,7 +136,7 @@ def main() -> None:
                 latest = node_update.get("messages", [""])[-1]
                 print(f"[{node_name}] {latest}")
         state = initial.model_copy(update=merged)
-    except (GeminiRequestError, Exception) as exc:  # noqa: BLE001 - demo script: report and stop cleanly
+    except (AMDRequestError, Exception) as exc:  # noqa: BLE001 - demo script: report and stop cleanly
         print(f"\nThe workflow stopped because of an error: {exc}")
         print("Nothing was applied to any real project.")
         return

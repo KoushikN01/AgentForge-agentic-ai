@@ -1,13 +1,13 @@
 """
 Ingestion pipeline: reads knowledge_base/*.md, chunks it, embeds the
-chunks with Gemini, and stores everything in a Chroma collection.
+chunks locally, and stores everything in a Chroma collection.
 
     knowledge_base/*.md
         ↓ doc_tools.list_documents / get_document
     raw document text
         ↓ chunking.chunk_text
     list[Chunk]
-        ↓ GeminiClient.embed_texts (task_type=RETRIEVAL_DOCUMENT)
+        ↓ AMDClient.embed_texts (task_type=RETRIEVAL_DOCUMENT)
     list[list[float]]
         ↓ vector_store.add_chunks
     populated Chroma collection
@@ -18,7 +18,7 @@ scripts/ingest_knowledge.py), not on every query.
 
 from pathlib import Path
 
-from app.llm.gemini import GeminiClient
+from app.llm.amd import AMDClient
 from app.rag import vector_store
 from app.rag.chunking import chunk_text
 from app.rag.models import Chunk
@@ -34,13 +34,13 @@ def build_chunks(knowledge_base_root: Path) -> list[Chunk]:
     return chunks
 
 
-def ingest_knowledge_base(knowledge_base_root: Path, gemini_client: GeminiClient):
+def ingest_knowledge_base(knowledge_base_root: Path, amd_client: AMDClient):
     """
     Run the full ingestion pipeline and return a populated, queryable
     Chroma collection.
     """
     chunks = build_chunks(knowledge_base_root)
-    embeddings = gemini_client.embed_texts(
+    embeddings = amd_client.embed_texts(
         [c.text for c in chunks], task_type="RETRIEVAL_DOCUMENT"
     )
 

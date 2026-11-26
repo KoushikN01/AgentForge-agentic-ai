@@ -7,7 +7,8 @@ requires-python = ">=3.10"
 # Phase 1-5 dependencies. (sample_project/ has its own separate
 # requirements.txt - it's a standalone app, not part of AgentForge itself.)
 dependencies = [
-    "google-genai>=1.0.0",
+    "openai>=1.30.0",
+    "sentence-transformers>=2.2.0",
     "pydantic>=2.0",
     "python-dotenv>=1.0.0",
     "chromadb>=0.5.0",
