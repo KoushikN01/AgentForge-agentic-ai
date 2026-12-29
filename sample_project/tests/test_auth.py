@@ -11,6 +11,7 @@ def jwt_secret_env(monkeypatch):
     # The project's own docs (README.md, knowledge_base/runbook.md) say
     # the required variable is JWT_SECRET — so that's what we set here,
     # the way a real deployment would.
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
     monkeypatch.setenv("JWT_SECRET", "test-secret-value")
 
 

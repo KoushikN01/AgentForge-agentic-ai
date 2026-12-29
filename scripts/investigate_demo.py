@@ -77,20 +77,31 @@ _BUG_FIXES = {
 
 def prepare_demo_project(incident_key: str) -> Path:
     """Copy sample_project to a temp dir and pre-fix every bug except this incident's."""
+    if incident_key not in INCIDENTS:
+        raise ValueError(f"Unknown demo incident: {incident_key}")
+
     demo_root = Path(tempfile.mkdtemp(prefix="agentforge_demo_project_"))
-    shutil.copytree(
-        PROJECT_ROOT / "sample_project",
-        demo_root,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"),
-    )
-    for key, (relative_path, old, new) in _BUG_FIXES.items():
-        if key == incident_key:
-            continue
-        path = demo_root / relative_path
-        content = path.read_text(encoding="utf-8")
-        assert old in content, f"expected bug text for {key} not found - sample_project changed?"
-        path.write_text(content.replace(old, new), encoding="utf-8")
+    try:
+        shutil.copytree(
+            PROJECT_ROOT / "sample_project",
+            demo_root,
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"),
+        )
+        for key, (relative_path, old, new) in _BUG_FIXES.items():
+            path = demo_root / relative_path
+            content = path.read_text(encoding="utf-8")
+            # Check the selected bug too, before skipping its repair.
+            count = content.count(old)
+            if count != 1:
+                raise ValueError(
+                    f"Expected one {key} bug in {relative_path}, found {count}"
+                )
+            if key != incident_key:
+                path.write_text(content.replace(old, new, 1), encoding="utf-8")
+    except Exception:
+        shutil.rmtree(demo_root, ignore_errors=True)
+        raise
     return demo_root
 
 
