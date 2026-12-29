@@ -10,7 +10,7 @@ this file needs to change.
 
 No migration framework (Alembic etc.) - `Base.metadata.create_all()`
 creates any missing tables on startup, which is enough for a learning
-project with two small tables. A real production service would want
+project with small tables. A real production service would want
 migrations; this is a deliberate, named simplification (see
 BUILD_VERIFICATION.md).
 """

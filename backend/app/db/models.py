@@ -1,7 +1,7 @@
 """
 SQLAlchemy table definitions.
 
-Two tables, matching the project's actual needs rather than a fully
+These tables match the project's actual needs rather than a fully
 normalized schema for every nested field (the spec asks to "keep the
 schema understandable"):
 
@@ -19,7 +19,7 @@ schema understandable"):
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 
 from app.db.database import Base
 
@@ -48,3 +48,16 @@ class ApprovalRecord(Base):
     incident_id = Column(String, nullable=False)
     approved = Column(Boolean, nullable=False)
     decided_at = Column(DateTime, default=_utcnow)
+
+
+class BatchMember(Base):
+    """Submission metadata stays separate from mutable agent state."""
+
+    __tablename__ = "incident_batch_members"
+    __table_args__ = (UniqueConstraint("batch_id", "position"),)
+
+    incident_id = Column(String, ForeignKey("incidents.id"), primary_key=True)
+    batch_id = Column(String, nullable=False)
+    position = Column(Integer, nullable=False)
+    category = Column(String(64), nullable=False)
+    priority = Column(Integer, nullable=False)
