@@ -37,3 +37,18 @@ def test_preparing_the_demo_does_not_touch_the_shipped_project(demo):
     before = shipped.read_text()
     demo.prepare_demo_project("orders-total")
     assert shipped.read_text() == before
+
+
+def test_unknown_incident_is_rejected(demo):
+    with pytest.raises(ValueError, match="Unknown demo incident"):
+        demo.prepare_demo_project("typo")
+
+
+@pytest.mark.parametrize("copies", [0, 2])
+def test_selected_bug_must_exist_exactly_once(demo, tmp_path, monkeypatch, copies):
+    monkeypatch.setattr(demo, "PROJECT_ROOT", tmp_path)
+    app = tmp_path / "sample_project" / "app"
+    app.mkdir(parents=True)
+    (app / "auth.py").write_text('secret = os.environ["JWT_SECRET_KEY"]\n' * copies)
+    with pytest.raises(ValueError, match=f"login bug in app/auth.py, found {copies}"):
+        demo.prepare_demo_project("login")

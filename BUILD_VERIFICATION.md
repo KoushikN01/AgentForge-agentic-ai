@@ -1,4 +1,39 @@
-# BUILD_VERIFICATION.md — FINAL STATUS (read this first)
+# AgentForge 2.0 — Stage 0.1 baseline repair
+
+The current check below supersedes the older packaging report for this stage.
+Starting commit `22e97e7`, review branch `fix/baseline-evaluation-fixtures`.
+The request was to restore reproducible single-incident demos before adding
+multi-incident support. No provider, production authentication, database,
+agent routing or approval logic changed.
+
+The shipped training app had already corrected its login variable. That
+removed the login failure and prevented setup from isolating either order
+incident. The training app now intentionally reads JWT_SECRET_KEY again.
+Its test clears that variable and supplies only the documented JWT_SECRET
+so a developer's shell cannot accidentally hide the failure.
+
+Demo setup checks for one occurrence of each expected bug in a temporary
+copy. It leaves the selected one alone and repairs the other two. Missing
+or repeated snippets and unknown incident names are errors. A setup error
+removes the incomplete copy. The checks depend on exact source text, so
+update the fixture definitions when changing sample code.
+
+## Verification
+
+- `python -m pytest -q` on Python 3.12 with cached MiniLM and offline model loading gave 148 passed and 6 failed before repair, then 157 passed (including three new regression cases). Both runs had one deprecation warning. The workspace proxy required socksio locally.
+- In sample_project, `python -m pytest -q` with a placeholder JWT_SECRET_KEY
+  produced exactly the three intended failures (login, total, missing order)
+  and four passes.
+- `python evaluation/run_evaluation.py` with OPENAI_API_KEY and AMD_API_KEY
+  unset ran three scripted cases. All targeted the expected file, passed
+  sandbox tests and stopped at awaiting_approval with zero retries.
+  Scripted proposals exercise the workflow and do not measure live model accuracy.
+- In frontend, `npm ci` and `npm run build` succeeded.
+- Next proposed work after review is Stage 1 incident data and API design.
+
+---
+
+## Historical packaging report
 
 This is the single source of truth for what is actually verified in
 AgentForge. Everything below "## Phase 1" is the detailed, chronological
