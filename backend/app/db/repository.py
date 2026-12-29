@@ -4,9 +4,10 @@ model, used everywhere else) and IncidentRecord (the SQLAlchemy row).
 Nothing outside this module touches SQLAlchemy models directly.
 """
 
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, defer
 
-from app.db.models import ApprovalRecord, IncidentRecord
+from app.db.models import ApprovalRecord, BatchMember, IncidentRecord
 from app.models.incident_state import IncidentState
 
 
@@ -48,3 +49,45 @@ def list_approvals(session: Session, incident_id: str) -> list[ApprovalRecord]:
         .order_by(ApprovalRecord.decided_at)
         .all()
     )
+
+
+def create_batch(session: Session, batch_id: str, entries: list[tuple[IncidentState, str, int]]) -> None:
+    """One transaction for all incidents and their membership rows."""
+    with session.begin():
+        members = []
+        for position, (state, category, priority) in enumerate(entries):
+            incident = state.incident
+            session.add(IncidentRecord(
+                id=incident.id, title=incident.title, severity=incident.severity.value,
+                status=incident.status.value, retry_count=state.retry_count,
+                state_json=state.model_dump_json(), created_at=incident.created_at,
+            ))
+            members.append(BatchMember(
+                incident_id=incident.id, batch_id=batch_id, position=position,
+                category=category, priority=priority,
+            ))
+        session.flush()  # Insert parents first, without committing them.
+        session.add_all(members)
+
+
+def batch_rows(session: Session, batch_id: str):
+    query = (
+        select(BatchMember, IncidentRecord)
+        .join(IncidentRecord)
+        .options(defer(IncidentRecord.state_json))
+        .where(BatchMember.batch_id == batch_id)
+        .order_by(BatchMember.priority, BatchMember.position)
+    )
+    return session.execute(query).all()
+
+
+def list_batches(session: Session, limit: int, offset: int):
+    created = func.min(IncidentRecord.created_at).label("created_at")
+    query = (
+        select(BatchMember.batch_id, created, func.count().label("total"))
+        .join(IncidentRecord)
+        .group_by(BatchMember.batch_id)
+        .order_by(created.desc(), BatchMember.batch_id)
+        .limit(limit).offset(offset)
+    )
+    return session.execute(query).all()

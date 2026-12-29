@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.batches import router as batches_router
 from app.api.routes import router as incidents_router
 
 
@@ -50,6 +51,7 @@ def create_app(
     )
 
     app.include_router(incidents_router)
+    app.include_router(batches_router)
 
     @app.get("/health")
     def health():

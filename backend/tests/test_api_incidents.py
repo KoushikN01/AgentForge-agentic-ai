@@ -304,3 +304,19 @@ def test_investigation_that_crashes_is_recorded_as_failed_not_lost(project_copy)
     state = client.get(f"/incidents/{incident_id}").json()
     assert state["incident"]["status"] == "failed"
     assert any("crashed" in m for m in state["messages"])
+
+
+def test_batch_member_investigation_and_approval_leave_sibling_new(project_copy):
+    client = make_client(project_copy, [GOOD_PATCH])
+    batch = client.post("/incident-batches", json={"incidents": [
+        {"title": "Tax", "description": "Total excludes tax"},
+        {"title": "Other", "description": "Check a second order"},
+    ]}).json()
+    url = "/incident-batches/" + batch["batch_id"]
+    first, second = ["/incidents/" + item["id"] for item in batch["incidents"]]
+    before = client.get(second).json()
+    assert client.post(first + "/investigate").status_code == 200
+    assert client.get(url).json()["status_counts"] == {"awaiting_approval": 1, "new": 1}
+    assert client.post(first + "/approve", json={"approved": True}).status_code == 200
+    assert client.get(url).json()["status_counts"] == {"resolved": 1, "new": 1}
+    assert client.get(second).json() == before

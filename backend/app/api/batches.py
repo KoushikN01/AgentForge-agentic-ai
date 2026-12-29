@@ -1,0 +1,88 @@
+"""Batch intake only. Investigation and approval remain per incident."""
+
+from collections import Counter
+from datetime import datetime
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.db import repository
+from app.models.incident_state import Incident, IncidentState, IncidentStatus, Severity
+
+router = APIRouter(prefix="/incident-batches", tags=["incident batches"])
+DEFAULT_PRIORITY = {
+    Severity.CRITICAL: 1, Severity.HIGH: 2, Severity.MEDIUM: 3, Severity.LOW: 4,
+}
+
+
+class BatchItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=10000)
+    severity: Severity = Severity.MEDIUM
+    category: str = Field(default="general", min_length=1, max_length=64)
+    priority: int | None = Field(default=None, strict=True, ge=1, le=4)
+
+
+class BatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    incidents: list[BatchItem] = Field(min_length=1, max_length=100)
+
+
+class BatchSummary(BaseModel):
+    batch_id: str
+    created_at: datetime
+    total: int
+
+
+class MemberSummary(BaseModel):
+    id: str
+    title: str
+    severity: Severity
+    category: str
+    priority: int
+    status: IncidentStatus
+
+
+class BatchDetail(BatchSummary):
+    status_counts: dict[str, int]
+    incidents: list[MemberSummary]
+
+
+@router.get("")
+def list_batches(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
+                 db: Session = Depends(get_db)) -> list[BatchSummary]:
+    return [BatchSummary.model_validate(row, from_attributes=True)
+            for row in repository.list_batches(db, limit, offset)]
+
+
+@router.get("/{batch_id}")
+def get_batch(batch_id: str, db: Session = Depends(get_db)) -> BatchDetail:
+    rows = repository.batch_rows(db, batch_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    members = [
+        MemberSummary(id=record.id, title=record.title, severity=record.severity,
+                      status=record.status, category=member.category, priority=member.priority)
+        for member, record in rows
+    ]
+    return BatchDetail(
+        batch_id=batch_id, created_at=min(record.created_at for _, record in rows),
+        total=len(members), status_counts=Counter(item.status.value for item in members),
+        incidents=members,
+    )
+
+
+@router.post("", status_code=201)
+def submit_batch(payload: BatchRequest, db: Session = Depends(get_db)) -> BatchDetail:
+    batch_id = str(uuid4())
+    entries = []
+    for item in payload.incidents:
+        incident = Incident(title=item.title, description=item.description, severity=item.severity)
+        priority = item.priority if item.priority is not None else DEFAULT_PRIORITY[item.severity]
+        entries.append((IncidentState(incident=incident), item.category, priority))
+    repository.create_batch(db, batch_id, entries)
+    return get_batch(batch_id, db)
