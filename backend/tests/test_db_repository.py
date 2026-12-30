@@ -71,3 +71,13 @@ def test_record_and_list_approvals(session):
 
     approvals = repository.list_approvals(session, state.incident.id)
     assert [a.approved for a in approvals] == [False, True]
+
+
+def test_stale_claim_cannot_replace_queued_state(session):
+    initial = make_state()
+    repository.save_state(session, initial)
+    assert repository.claim(session, initial, IncidentStatus.QUEUED)
+    session.commit()
+    assert repository.claim(session, initial, IncidentStatus.IN_PROGRESS) is None
+    assert repository.load_state(session, initial.incident.id).incident.status == IncidentStatus.QUEUED
+    assert repository.list_incident_records(session)[0].status == "queued"

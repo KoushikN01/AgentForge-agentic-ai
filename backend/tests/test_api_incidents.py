@@ -320,3 +320,77 @@ def test_batch_member_investigation_and_approval_leave_sibling_new(project_copy)
     assert client.post(first + "/approve", json={"approved": True}).status_code == 200
     assert client.get(url).json()["status_counts"] == {"resolved": 1, "new": 1}
     assert client.get(second).json() == before
+
+
+def _submit_pair(client):
+    result = client.post("/incident-batches", json={"incidents": [
+        {"title": "Later", "description": "Tax missing", "severity": "low"},
+        {"title": "First", "description": "Tax incorrect", "severity": "critical"},
+    ]}).json()
+    return "/incident-batches/" + result["batch_id"], [i["id"] for i in result["incidents"]]
+
+
+def test_sequential_order_isolation_and_individual_review(project_copy, monkeypatch):
+    from app.api import batches
+
+    client = make_client(project_copy, [GOOD_PATCH, GOOD_PATCH])
+    url, ids = _submit_pair(client)
+    seen = []
+    run = batches._run_investigation
+
+    def observe(incident_id, *args):
+        seen.append((incident_id, client.get(url).json()["status_counts"]))
+        if len(seen) == 1:
+            assert client.post(url + "/investigate").status_code == 409
+            assert client.post("/incidents/" + ids[1] + "/investigate").status_code == 409
+        run(incident_id, *args)
+
+    monkeypatch.setattr(batches, "_run_investigation", observe)
+    response = client.post(url + "/investigate")
+    assert response.status_code == 202
+    assert response.json()["queued_ids"] == ids
+    assert seen == [(ids[0], {"in_progress": 1, "queued": 1}),
+                    (ids[1], {"awaiting_approval": 1, "in_progress": 1})]
+    paths = ["/incidents/" + item for item in ids]
+    a, b = [client.get(path).json() for path in paths]
+    assert [s["incident"]["title"] for s in (a, b)] == ["First", "Later"]
+    assert a["workspace_path"] != b["workspace_path"]
+    assert all(s["test_result"]["all_passed"] and s["events"] for s in (a, b))
+    assert client.post(url + "/investigate").status_code == 409
+    assert client.post(paths[0] + "/reject").status_code == 200
+    assert client.get(paths[1]).json() == b
+    assert client.post(paths[1] + "/reject").status_code == 200
+
+
+def test_setup_failure_does_not_skip_next_member(project_copy, monkeypatch):
+    from app.api import routes
+
+    client = make_client(project_copy, [GOOD_PATCH])
+    url, ids = _submit_pair(client)
+    create = routes.create_incident_workspace
+    calls = iter([True, False])
+
+    def flaky(root):
+        if next(calls):
+            raise OSError("workspace unavailable")
+        return create(root)
+
+    monkeypatch.setattr(routes, "create_incident_workspace", flaky)
+    assert client.post(url + "/investigate").status_code == 202
+    assert client.get(url).json()["status_counts"] == {"failed": 1, "awaiting_approval": 1}
+    first = client.get("/incidents/" + ids[0]).json()
+    assert first["events"][-1]["status"] == "failed"
+    assert client.post("/incidents/" + ids[1] + "/reject").status_code == 200
+
+
+def test_batch_skips_previous_investigation(project_copy):
+    client = make_client(project_copy, [GOOD_PATCH, GOOD_PATCH])
+    url, ids = _submit_pair(client)
+    first = "/incidents/" + ids[0]
+    client.post(first + "/investigate")
+    before = client.get(first).json()
+    assert client.post(url + "/investigate").json()["queued_ids"] == ids[1:]
+    assert client.get(first).json() == before
+    for item in ids:
+        client.post("/incidents/" + item + "/reject")
+    assert client.post("/incident-batches/missing/investigate").status_code == 404

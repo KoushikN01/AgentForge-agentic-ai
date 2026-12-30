@@ -5,5 +5,10 @@ import react from "@vitejs/plugin-react";
 // see backend/app/api/app_factory.py).
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    proxy: process.env.CODESPACES === "true" ? {
+      "/api": { target: "http://127.0.0.1:8000", rewrite: path => path.slice(4) },
+    } : undefined,
+  },
 });

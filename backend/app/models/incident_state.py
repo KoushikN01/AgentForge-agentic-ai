@@ -32,14 +32,11 @@ class IncidentStatus(str, Enum):
     """
     Where an incident is in its lifecycle.
 
-    Only NEW and IN_PROGRESS are reachable in Phase 1 (there's no
-    investigation workflow yet to reach the other states). RESOLVED and
-    FAILED are defined now because they're part of the incident's *data
-    model*, not part of a workflow we haven't built — the multi-agent
-    graph in a later phase will be what actually sets them.
+    Queued incidents belong to an accepted sequential batch run.
     """
 
     NEW = "new"
+    QUEUED = "queued"
     IN_PROGRESS = "in_progress"
     # The graph's honest stopping point: a passing, review-approved fix
     # exists in the sandbox, but a human has not yet decided.

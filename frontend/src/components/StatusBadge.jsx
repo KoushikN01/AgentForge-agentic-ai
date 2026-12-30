@@ -1,5 +1,6 @@
 const LABELS = {
   new: "New",
+  queued: "Queued",
   in_progress: "Investigating",
   awaiting_approval: "Awaiting approval",
   resolved: "Resolved",

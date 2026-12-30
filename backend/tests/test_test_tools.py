@@ -53,3 +53,14 @@ def test_run_tests_all_passed_when_everything_passes(tmp_path):
 def test_run_tests_rejects_path_outside_project_root(toy_project):
     with pytest.raises(PathSecurityError):
         run_tests(toy_project, test_path="../../etc")
+
+
+def test_child_does_not_inherit_provider_or_github_credentials(tmp_path, monkeypatch):
+    keys = ["OPENAI_API_KEY", "AMD_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "DATABASE_URL"]
+    for key in keys:
+        monkeypatch.setenv(key, "placeholder")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_env.py").write_text(
+        f"import os\ndef test_environment():\n    assert not set({keys!r}).intersection(os.environ)\n"
+    )
+    assert run_tests(tmp_path).all_passed

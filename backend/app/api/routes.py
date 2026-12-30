@@ -75,19 +75,19 @@ def _run_investigation(
         if state is None:
             return
 
-        workspace = create_incident_workspace(sample_project_root)
-        # Persist the workspace path immediately, before the graph runs,
-        # so it's recoverable even if the process restarts mid-run.
-        state = state.model_copy(update={"workspace_path": str(workspace)})
-        repository.save_state(session, state)
-
-        graph = build_graph(
-            amd_client, kb_collection, sample_project_root, workspace, knowledge_base_root, rag_mode
-        )
-
         events: list[WorkflowEvent] = []
         last_tick = time.monotonic()
         try:
+            workspace = create_incident_workspace(sample_project_root)
+            # Persist the workspace path immediately, before the graph runs,
+            # so it's recoverable even if the process restarts mid-run.
+            state = state.model_copy(update={"workspace_path": str(workspace)})
+            repository.save_state(session, state)
+
+            graph = build_graph(
+                amd_client, kb_collection, sample_project_root, workspace, knowledge_base_root, rag_mode
+            )
+
             merged: dict = {}
             for update in graph.stream(state, stream_mode="updates"):
                 for node_name, node_update in update.items():
@@ -204,10 +204,10 @@ def start_investigation(incident_id: str, background_tasks: BackgroundTasks, req
         raise HTTPException(status_code=409, detail=f"Incident is already {state.incident.status.value}")
 
     app_state = request.app.state
-    in_progress = state.model_copy(
-        update={"incident": state.incident.model_copy(update={"status": IncidentStatus.IN_PROGRESS})}
-    )
-    repository.save_state(db, in_progress)
+    in_progress = repository.claim(db, state, IncidentStatus.IN_PROGRESS)
+    if in_progress is None:
+        raise HTTPException(status_code=409, detail="Incident already claimed")
+    db.commit()
 
     background_tasks.add_task(
         _run_investigation,
