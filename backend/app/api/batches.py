@@ -1,14 +1,15 @@
-"""Batch intake only. Investigation and approval remain per incident."""
+"""Batch intake, status and sequential dispatch."""
 
 from collections import Counter
 from datetime import datetime
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.api.routes import _run_investigation
 from app.db import repository
 from app.models.incident_state import Incident, IncidentState, IncidentStatus, Severity
 
@@ -86,3 +87,47 @@ def submit_batch(payload: BatchRequest, db: Session = Depends(get_db)) -> BatchD
         entries.append((IncidentState(incident=incident), item.category, priority))
     repository.create_batch(db, batch_id, entries)
     return get_batch(batch_id, db)
+
+
+class BatchRun(BaseModel):
+    batch_id: str
+    queued_ids: list[str]
+
+
+def _run_batch(ids: list[str], services) -> None:
+    """Release the transaction before each graph runs. Never auto-approve."""
+    for incident_id in ids:
+        with services.session_factory.begin() as db:
+            state = repository.load_state(db, incident_id)
+            if state is None or state.incident.status != IncidentStatus.QUEUED:
+                continue
+            if repository.claim(db, state, IncidentStatus.IN_PROGRESS) is None:
+                continue
+        _run_investigation(
+            incident_id, services.session_factory, services.amd_client, services.kb_collection,
+            services.sample_project_root, services.knowledge_base_root, services.rag_mode,
+        )
+
+
+@router.post("/{batch_id}/investigate", status_code=202)
+def investigate_batch(batch_id: str, request: Request, background_tasks: BackgroundTasks,
+                      db: Session = Depends(get_db)) -> BatchRun:
+    """Reserve the remaining new members together, in priority order."""
+    with db.begin():
+        states = repository.batch_states(db, batch_id)
+        if not states:
+            raise HTTPException(status_code=404, detail="Batch not found")
+        if any(s.incident.status in (IncidentStatus.QUEUED, IncidentStatus.IN_PROGRESS)
+               for s in states):
+            raise HTTPException(status_code=409, detail="Batch already active")
+        ids = []
+        for state in states:
+            if state.incident.status != IncidentStatus.NEW:
+                continue
+            if repository.claim(db, state, IncidentStatus.QUEUED) is None:
+                raise HTTPException(status_code=409, detail="Incident already claimed")
+            ids.append(state.incident.id)
+        if not ids:
+            raise HTTPException(status_code=409, detail="No new incidents")
+    background_tasks.add_task(_run_batch, ids, request.app.state)
+    return BatchRun(batch_id=batch_id, queued_ids=ids)

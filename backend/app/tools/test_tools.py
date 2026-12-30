@@ -13,6 +13,7 @@ No LLM involvement here either — running tests and reading their exit
 code/output is deterministic.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -42,6 +43,10 @@ def run_tests(project_root: Path, test_path: str = "tests") -> TestRunResult:
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(target), "-v", "--tb=short", "--color=no"],
         cwd=project_root,
+        # Do not pass provider and Codespaces tokens into generated-code tests.
+        env={k: v for k, v in os.environ.items() if k.upper() not in {
+            "OPENAI_API_KEY", "AMD_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "DATABASE_URL",
+        }},
         capture_output=True,
         text=True,
         timeout=_TIMEOUT_SECONDS,

@@ -30,4 +30,4 @@ export const api = {
 
 // Statuses for which the workflow is still running, so the UI should
 // keep polling (mirrors app/models/incident_state.IncidentStatus).
-export const IN_PROGRESS_STATUSES = new Set(["new", "in_progress"]);
+export const IN_PROGRESS_STATUSES = new Set(["new", "queued", "in_progress"]);

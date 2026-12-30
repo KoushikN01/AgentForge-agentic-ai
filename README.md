@@ -10,6 +10,8 @@
 
 # AgentForge
 
+[Run in GitHub Codespaces and investigate a batch](docs/stage-2.md)
+
 A multi-agent AI system that investigates software incidents the way a real engineer would. It reads logs, searches the codebase, pulls relevant documentation through RAG, figures out what went wrong, writes a fix, runs actual tests against it, reviews the diff for safety, and then stops and waits for a human to approve before touching anything real.
 
 Built with **LangGraph**, **Agentic RAG (ChromaDB + Gemini embeddings)**, **FastAPI**, and **React**. Not a chatbot with a UI slapped on top. There are 7 agents, 131 tests, and a real evaluation harness.

@@ -4,11 +4,11 @@ model, used everywhere else) and IncidentRecord (the SQLAlchemy row).
 Nothing outside this module touches SQLAlchemy models directly.
 """
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, defer
 
 from app.db.models import ApprovalRecord, BatchMember, IncidentRecord
-from app.models.incident_state import IncidentState
+from app.models.incident_state import IncidentState, IncidentStatus
 
 
 def save_state(session: Session, state: IncidentState) -> None:
@@ -91,3 +91,27 @@ def list_batches(session: Session, limit: int, offset: int):
         .limit(limit).offset(offset)
     )
     return session.execute(query).all()
+
+
+def claim(session: Session, state: IncidentState, target: IncidentStatus) -> IncidentState | None:
+    """Compare and set both representations. The caller owns the transaction."""
+    incident = state.incident.model_copy(update={"status": target})
+    claimed = state.model_copy(update={"incident": incident})
+    result = session.execute(
+        update(IncidentRecord)
+        .where(IncidentRecord.id == incident.id,
+               IncidentRecord.status == state.incident.status.value)
+        .values(status=target.value, state_json=claimed.model_dump_json())
+        .execution_options(synchronize_session=False)
+    )
+    return claimed if result.rowcount == 1 else None
+
+
+def batch_states(session: Session, batch_id: str) -> list[IncidentState]:
+    query = (
+        select(IncidentRecord.state_json)
+        .join(BatchMember)
+        .where(BatchMember.batch_id == batch_id)
+        .order_by(BatchMember.priority, BatchMember.position)
+    )
+    return [IncidentState.model_validate_json(raw) for raw in session.scalars(query)]
